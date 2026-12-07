@@ -1,0 +1,60 @@
+services:
+  accounts:
+    environment:
+      LOG_DIR: /logs
+    volumes: [app-logs:/logs]
+  catalog:
+    environment:
+      LOG_DIR: /logs
+    volumes: [app-logs:/logs]
+  carts:
+    environment:
+      LOG_DIR: /logs
+    volumes: [app-logs:/logs]
+  delivery:
+    environment:
+      LOG_DIR: /logs
+    volumes: [app-logs:/logs]
+  payments:
+    environment:
+      LOG_DIR: /logs
+    volumes: [app-logs:/logs]
+  orders:
+    environment:
+      LOG_DIR: /logs
+    volumes: [app-logs:/logs]
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    volumes: [./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro, prometheus-data:/prometheus]
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    restart: unless-stopped
+  loki:
+    image: grafana/loki:3.6.1
+    command: -config.file=/etc/loki/config.yml
+    volumes: [./observability/loki.yml:/etc/loki/config.yml:ro, loki-data:/loki]
+    ports: ["127.0.0.1:3100:3100"]
+    restart: unless-stopped
+  alloy:
+    image: grafana/alloy:v1.11.3
+    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy /etc/alloy/config.alloy
+    volumes: [./observability/config.alloy:/etc/alloy/config.alloy:ro, app-logs:/logs:ro, alloy-data:/var/lib/alloy]
+    ports: ["127.0.0.1:12345:12345"]
+    restart: unless-stopped
+volumes:
+  app-logs:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+  alloy-data:

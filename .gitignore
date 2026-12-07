@@ -5,3 +5,8 @@
 *.exe
 *.test
 coverage.out
+
+/tmp/
+/output/
+/screenshots/
+*.tar

@@ -118,7 +118,19 @@ func Run(service string) {
 		log.Fatalf("unknown service: %s", service)
 	}
 	port := env("PORT", "8080")
-	server := &http.Server{Addr: ":" + port, Handler: m, ReadHeaderTimeout: 5 * time.Second}
+	var output io.Writer = os.Stdout
+	if dir := os.Getenv("LOG_DIR"); dir != "" {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			log.Fatal(err)
+		}
+		file, err := os.OpenFile(dir+"/"+service+".log", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer file.Close()
+		output = io.MultiWriter(os.Stdout, file)
+	}
+	server := &http.Server{Addr: ":" + port, Handler: observe(service, m, output), ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("service=%s listening on :%s", service, port)
 	log.Fatal(server.ListenAndServe())
 }

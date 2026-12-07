@@ -1,0 +1,137 @@
+name: Marketplace CI/CD
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deliver_accounts:
+        description: Publish tested accounts image to Docker Hub
+        type: boolean
+        default: false
+      deploy_catalog:
+        description: Deploy catalog to an existing Yandex Cloud container (billable)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: marketplace-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            practice7/go.sum
+      - name: Unit tests and race detector
+        working-directory: practice7
+        run: go test -race -v -count=1 -skip TestComponent ./... | tee ../unit-tests.log
+      - name: Component tests with HTTP stubs
+        working-directory: practice7
+        run: go test -race -v -count=1 -run TestComponent ./internal/app | tee ../component-tests.log
+      - name: Build all six Docker images
+        working-directory: practice7
+        run: docker compose build
+      - name: Start dependencies and application
+        working-directory: practice7
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Wait for all six HTTP endpoints
+        shell: bash
+        run: |
+          for port in 8081 8082 8083 8084 8085 8086; do
+            for i in {1..60}; do
+              if curl --fail --silent "http://localhost:$port/health"; then break; fi
+              sleep 2
+            done
+            curl --fail "http://localhost:$port/health"
+          done
+      - name: Integration tests against real PostgreSQL and RabbitMQ
+        run: go test -v -count=1 ./practice8 | tee integration-tests.log
+      - name: Save tested images
+        run: docker save miar-pr7-accounts:local miar-pr7-catalog:local miar-pr7-carts:local miar-pr7-delivery:local miar-pr7-payments:local miar-pr7-orders:local | gzip > marketplace-images.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-images-${{ github.sha }}
+          path: marketplace-images.tar.gz
+          retention-days: 3
+      - name: Container logs
+        if: always()
+        run: docker compose -f practice7/compose.yaml logs --no-color > compose.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ github.sha }}
+          path: '*.log'
+      - name: Stop environment
+        if: always()
+        run: docker compose -f practice7/compose.yaml down -v
+  deliver-accounts:
+    needs: ci
+    if: github.event_name == 'workflow_dispatch' && inputs.deliver_accounts
+    runs-on: ubuntu-latest
+    environment: dockerhub
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-images-${{ github.sha }}
+      - run: gunzip -c marketplace-images.tar.gz | docker load
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Publish accounts
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        run: |
+          docker tag miar-pr7-accounts:local "$DOCKER_USERNAME/miar-accounts:${{ github.sha }}"
+          docker push "$DOCKER_USERNAME/miar-accounts:${{ github.sha }}"
+  deploy-catalog:
+    needs: ci
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_catalog
+    runs-on: ubuntu-latest
+    environment: yandex-cloud
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-images-${{ github.sha }}
+      - run: gunzip -c marketplace-images.tar.gz | docker load
+      - uses: docker/login-action@v3
+        with:
+          registry: cr.yandex
+          username: json_key
+          password: ${{ secrets.YC_KEYS }}
+      - name: Publish catalog
+        env:
+          YC_REGISTRY_ID: ${{ secrets.YC_REGISTRY_ID }}
+        run: |
+          docker tag miar-pr7-catalog:local "cr.yandex/$YC_REGISTRY_ID/catalog:${{ github.sha }}"
+          docker push "cr.yandex/$YC_REGISTRY_ID/catalog:${{ github.sha }}"
+      - uses: yc-actions/yc-sls-container-deploy@v5
+        id: deploy
+        with:
+          yc-sa-json-credentials: ${{ secrets.YC_KEYS }}
+          container-name: ${{ secrets.YC_CONTAINER_NAME }}
+          folder-id: ${{ secrets.YC_FOLDER_ID }}
+          revision-service-account-id: ${{ secrets.YC_SA_ID }}
+          revision-image-url: cr.yandex/${{ secrets.YC_REGISTRY_ID }}/catalog:${{ github.sha }}
+          revision-memory: 256Mb
+          revision-execution-timeout: 30
+          revision-zone-instances-limit: 1
+          revision-env: |
+            DATABASE_URL=${{ secrets.DATABASE_URL }}
+      - name: Verify deployed catalog and PostgreSQL
+        env:
+          CATALOG_URL: ${{ secrets.YC_CATALOG_URL }}
+          INVOKE_TOKEN: ${{ secrets.YC_INVOKE_TOKEN }}
+        run: |
+          test -n "$CATALOG_URL"
+          curl --retry 10 --retry-all-errors --retry-delay 5 --fail --silent --show-error \
+            -H "Authorization: Bearer $INVOKE_TOKEN" "$CATALOG_URL/products/p-7" > catalog-response.json
+          python3 -c 'import json; d=json.load(open("catalog-response.json")); assert d["productId"]=="p-7"'

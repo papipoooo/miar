@@ -1,0 +1,26 @@
+local.file_match "services" {
+  path_targets = [{"__path__" = "/logs/*.log", "job" = "marketplace"}]
+  sync_period = "5s"
+}
+loki.source.file "services" {
+  targets = local.file_match.services.targets
+  forward_to = [loki.process.services.receiver]
+}
+loki.process "services" {
+  stage.json {
+    expressions = {service = "service", level = "level", time = "time"}
+  }
+  stage.labels {
+    values = {service = "", level = ""}
+  }
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+  }
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

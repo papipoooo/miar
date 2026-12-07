@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: marketplace
+    static_configs:
+      - targets: ["accounts:8080"]
+        labels: {service: accounts}
+      - targets: ["catalog:8080"]
+        labels: {service: catalog}
+      - targets: ["carts:8080"]
+        labels: {service: carts}
+      - targets: ["delivery:8080"]
+        labels: {service: delivery}
+      - targets: ["payments:8080"]
+        labels: {service: payments}
+      - targets: ["orders:8080"]
+        labels: {service: orders}
