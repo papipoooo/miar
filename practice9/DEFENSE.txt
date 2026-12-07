@@ -28,11 +28,11 @@
 
 Доставка и облако:
 Workflow запускает CI автоматически на push/PR. Доставка/развёртывание отключены по умолчанию и включаются вручную через Run workflow после настройки доступов.
-Docker Hub: создать аккаунт и репозиторий miar-accounts, записать DOCKER_USERNAME и access token DOCKER_PASSWORD в environment dockerhub (GitHub Settings → Environments).
+Docker Hub: создать аккаунт и репозиторий miar-accounts, указать логин Docker Hub в переменной репозитория DOCKER_USERNAME (Settings → Secrets and variables → Actions → Variables), токен — в секрете DOCKER_PASSWORD. Логин Docker Hub может отличаться от GitHub.
 Yandex Cloud: необходимы существующие Registry, Serverless Container (имя начинается с фамилии), сервисный аккаунт с правами на push, deploy и pull, доступная PostgreSQL с TLS и бюджетом.
 Environment yandex-cloud: YC_KEYS (авторизованный JSON-ключ), YC_REGISTRY_ID, YC_CONTAINER_NAME, YC_FOLDER_ID, YC_SA_ID, DATABASE_URL, YC_CATALOG_URL, YC_INVOKE_TOKEN (IAM-токен вызывающего аккаунта для приватного контейнера).
 Для HTTPS к PostgreSQL в runtime-образ включены ca-certificates; при необходимости CA провайдера нужно включить отдельным доверенным сертификатом и использовать sslmode=verify-full.
-Новые облачные ресурсы автоматически не создавались. Фактическая доставка и развёртывание без аккаунтов и ключей не подтверждены.
+Новые облачные ресурсы автоматически не создавались. Доставка accounts подтверждена: https://github.com/papipoooo/miar/actions/runs/47920645580; образ https://hub.docker.com/r/papipooo/miar-accounts/tags. Тег: 29f91dcef18ea5573730f12c55e581c45c0fa96b. Скачивание и запуск опубликованного образа проверены. Облачное развёртывание catalog пока не выполнено: нужны доступы Yandex Cloud.
 Настройте обязательное ручное подтверждение для environments dockerhub и yandex-cloud, если оно доступно на вашем тарифе.
 Не загружать ключи и .env в Git. Docker Hub token вводить только в Secrets, не в workflow.
 Остановка без удаления данных: docker compose -f practice7/compose.yaml -f practice7/compose.observability.yaml down
