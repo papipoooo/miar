@@ -87,11 +87,11 @@ jobs:
       - run: gunzip -c marketplace-images.tar.gz | docker load
       - uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
+          username: ${{ vars.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Publish accounts
         env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
         run: |
           docker tag miar-pr7-accounts:local "$DOCKER_USERNAME/miar-accounts:${{ github.sha }}"
           docker push "$DOCKER_USERNAME/miar-accounts:${{ github.sha }}"
