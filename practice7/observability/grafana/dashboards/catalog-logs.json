@@ -1,0 +1,44 @@
+{
+  "uid": "catalog-logs",
+  "title": "Catalog — WARN logs",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 6,
+      "title": "Catalog: реальные HTTP 404 и WARN",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 22
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"marketplace\",service=\"catalog\",level=\"WARN\"} | json",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "options": {
+        "showLabels": true,
+        "showTime": true
+      }
+    }
+  ]
+}
