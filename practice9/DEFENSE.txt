@@ -22,7 +22,7 @@
 2. Объяснить: компонентные тесты проверяют один сервис с заглушкой, интеграционные — настоящие PostgreSQL, RabbitMQ и HTTP.
 3. Показать 6 UP целей Prometheus; /metrics catalog и счётчик ответов 200/404.
 4. Показать Grafana: доступность, интенсивность, долю 5xx и p95 времени ответа.
-5. В Explore Loki выполнить {job="marketplace",service="catalog",level="WARN"} | json.
+5. Открыть http://localhost:3000/d/catalog-logs — готовый дашборд WARN-записей. Для ручных LogQL-запросов в Explore нужен вход с ролью Editor; анонимный локальный доступ имеет роль Viewer.
 6. Вызвать /products/missing; показать HTTP 404 и новую WARN-запись. Отсутствие 5xx под штатной нагрузкой — нормальный результат.
 7. Объяснить цепочки: сервис → /metrics → Prometheus → Grafana; JSON-файл → Alloy → Loki → Grafana.
 
